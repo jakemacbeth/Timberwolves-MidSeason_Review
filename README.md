@@ -1,11 +1,23 @@
 Contents:
 
+- ERD and Data Lineage
 - Season Background
 - Executive Summary
 - Team Performance 
 - Player Utilization
 - Recommendations
 - Monitoring Dashboards and Database Schema
+
+<div align="center">
+  
+# ERD and Data Lineage
+
+</div>
+
+<br><br>
+<div align="center">
+  <img src="Figures/lin.png" width = "90%" height="400" align="middle" />
+</div>
 
 <div align="center">
   
