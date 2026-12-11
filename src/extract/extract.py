@@ -4,6 +4,7 @@ import os, json, time, glob, warnings
 from pathlib import Path
 from datetime import date, datetime, timedelta, timezone
 import pandas as pd
+import io
 from dotenv import load_dotenv; load_dotenv()
 
 
@@ -216,3 +217,39 @@ D["team_clutch"]    = grab("team_clutch", lambda: LeagueDashTeamClutch(         
 if MODE == "incremental":
     n = len(D["team_trad"].get("LeagueGameLog", []))
     assert n > 0, f"window {DATE_FROM} -> today returned no games; check date format"
+
+#  LAND
+
+def land(name):
+    p = CACHE / f"{name}_{SEASON}.json"
+    if not p.exists():
+        print(f"[SKIP] {name}: no cached payload")
+        return False
+
+    raw = json.loads(p.read_text())
+    if not raw.get("resultSets") and not raw.get("resultSet"):
+        print(f"[SKIP] {name}: payload has no resultSets")
+        return False
+
+    env = {
+        "endpoint":        name,
+        "params":          PARAMS.get(name, {}),
+        "season":          SEASON,
+        "fetched_at_utc":  datetime.fromtimestamp(p.stat().st_mtime, timezone.utc).isoformat(),
+        "updated_at_utc":  datetime.now(timezone.utc).isoformat(),
+        "nba_api_version": NBA_API_VER,
+        "payload":         normalize(raw),
+    }
+
+    blob = json.dumps(env).encode("utf-8")
+    dest = f"{VOLUME_ROOT}/{name}/{name}_{SEASON}_{RUN_TS}.json"
+    w.files.upload(dest, io.BytesIO(blob), overwrite=True)
+    print(f"[OK]   {name}: {len(blob):,} bytes -> {dest}")
+    return True
+
+
+landed  = [n for n in D if land(n)]
+missing = [n for n in D if n not in landed]
+print(f"\nlanded {len(landed)}/{len(D)}")
+if missing:
+    raise RuntimeError(f"did not land: {', '.join(missing)}")
