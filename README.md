@@ -16,7 +16,14 @@ Contents:
 
 <br><br>
 <div align="center">
-  <img src="Figures/lin.png" width = "90%" height="400" align="middle" />
+  <img src="Figures/lin.png" width = "95%" height="500" align="middle" />
+</div>
+
+<div align="center">
+
+<br><br>
+<div align="center">
+  <img src="Figures/erd.png" width = "95%" height="500" align="middle" />
 </div>
 
 <div align="center">
