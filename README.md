@@ -6,7 +6,7 @@ Contents:
 - Team Performance 
 - Player Utilization
 - Recommendations
-- Monitoring Dashboards and Database Schema
+- Monitoring Dashboards
 
 <div align="center">
   
@@ -357,11 +357,5 @@ Introduced in 2004 and now standard across NBA analytics, Dean Oliver's Four Fac
   <img src="Figures/Screenshot_of_player_dashboard.png" width="48%" />
 </div>
 
----
-**Database Schema**
-
-<p align="center">
-  <img src="data/erd.png" width="40%" />
-</p>
 
   
