@@ -2,6 +2,7 @@ Contents:
 
 - Pipeline Architecture
   - Source and Extraction
+  - Bronze Layer
 - Mid-Season Report
   - Season Background
   - Executive Summary
@@ -23,19 +24,28 @@ Contents:
 
 <div align="center">
 
-All data is sourced from eight nba api endpoints over HTTPS and written as raw JSON to a landing volume in Databricks. A file arriving triggers a Lakeflow pipeline where the bronze layer preserves each payload as append only streaming tables. Silver types, deduplicates and selects only the most recent loads into a dimension model. Gold combines tables into team and player season to date aggregate tables as well as report tables that feed dashboards and reports. Between silver’s staging and its published views sits a validation gate. If any grain, duplicate or referential check fails nothing is published and the reports keep their last good values. End to end, a run takes about 8 minutes. 
+All data is sourced from eight nba api endpoints over HTTPS and written as raw JSON to a landing volume in Databricks. A file arriving triggers a Lakeflow pipeline where the bronze layer preserves each payload as append only streaming tables. Silver types, deduplicates and selects only the most recent loads into a dimension model. Gold combines tables into team and player season to date aggregate tables as well as report tables that feed dashboards and reports. Between silver’s staging and its published views sits a validation gate. If any grain, duplicate or referential check fails nothing is published and the reports keep their last good values. End to end, a run takes about 12 minutes. 
 
 ## Source and Extraction
 
-The api the data is sourced from is documented only by a third party and changes without notice motivating the decision to wrap each extraction in an envelope consisting of the endpoint, its parameters, the season, when it was extracted and written, the api version and the payload. Each run writes one file per endpoint as endpoint_season_YYYYMMDDTHHHMMSSZ.json making each file a new object so nothing in the landing volume is ever modified or replaced. 
+The api the data is sourced from is documented only by a third party and changes without notice motivating the decision to wrap each extraction in an envelope consisting of the endpoint, its parameters, the season, when it was extracted and written, the api version and the payload. Each run writes one file per endpoint named by the endpoint and hashed datetime making each file a new object so nothing in the landing volume is ever modified or replaced. 
 
 Re-landing the same data is harmless because silver selects only the newest loads leading to identical data downstream if the pipeline is ran multiple times in a night. In this case the only cost is storage from re-landing identical files but at this scale it is harmless. Described later I run a nightly seven day lookback that redlands each game eight times across 165 game nights taking the largest endpoint player traditional box scores to 215,000 rows and 115MB. A full season of all the endpoints is a few hundred so landing even a hundred extra times is not an issue.
 
-The one real consequence is file count at 165 files per endpoint per season minimally; Using Delta Lake’s optimize is not needed in the near future but as seasons and the number of endpoints grow, running the command periodically will account for the increase in number of files.
+Each extract commit is atomic to prevent misaligned stats because only a few endpoints were successfully written. This is handled by building a manifest of each endpoint that only writes if all endpoints are complete.
+
+The main consequence is file count at 165 files per endpoint per season minimally; Using Delta Lake’s optimize is not needed in the near future but as seasons and the number of endpoints grow, running the command periodically will account for the increase in number of files.
 
 There is minimal reshaping so the payload the api returns is in content the payload that lands. Each response carries one or more result sets, where each is a table split into a header’s array of column names and a rowSet of rows where every row is a bare array matched to the headers by positions. Normalization at write time is confined to structure and representation guaranteeing resultSets is always a list, headers are always flat strings, values are written as strings to mitigate type inference errors and no values are rounded, dropped or renamed. 
 
 By using the envelope with an unchanged payload any row can be traced back to the exact request that produced it and a change in the payload is still written to the landing volume where I can easily handle failures without losing data because the api only represents the current state.
+
+## Bronze Layer
+
+Bronze is one table per endpoint, built as streaming tables over the landing volume so files are not read twice. Every column is a string, nothing is dropped or transformed; it simply unpacks the landed files and appends them to their respective tables. 
+
+As mentioned earlier the nba is able to change game stats like reassigning rebounds or turnovers for five days after the game motivating the append only bronze layer to retain every snapshot the API has served. The API returns only the current state, so once a change is made downstream aggregates are changed as well and the earlier figure is lost so keeping each landing allows me to confirm a shifted figure came from a stat change rather than a bug in a transformation.
+
 
 
 <br><br>
